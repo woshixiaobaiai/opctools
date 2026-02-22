@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 影视制作流程 - 动态时序图演示</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --hover-color: #1d4ed8;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 { margin-bottom: 5px; color: #1e293b; text-align: center;}
+        p.subtitle { color: #64748b; margin-bottom: 20px; text-align: center;}
+        
+        .controls, .zoom-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 15px;
+            max-width: 1000px;
+        }
+        
+        button {
+            background-color: var(--card-bg);
+            border: 1px solid #cbd5e1;
+            color: #475569;
+            padding: 8px 16px;
+            font-size: 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 500;
+        }
+        button:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+        button.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+            box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2);
+        }
+
+        /* 优化图表容器，允许滚动 */
+        .diagram-card {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            width: 95%;
+            max-width: 1400px;
+            height: 75vh; /* 固定高度，内部滚动 */
+            overflow: auto; /* 开启原生滚动条 */
+            display: block; 
+            position: relative;
+        }
+
+        #mermaid-container {
+            min-width: 1000px; /* 强制给一个最小宽度，防止被挤压 */
+            display: flex;
+            justify-content: center;
+            transform-origin: top center;
+            transition: transform 0.2s ease-out;
+            padding: 20px;
+        }
+
+        /* 强制覆盖 Mermaid 的默认缩放行为 */
+        #mermaid-container svg {
+            max-width: none !important; 
+            height: auto !important;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>AI 影视制作自动化管线</h1>
+    <p class="subtitle">点击下方按钮动态演示各阶段时序流程</p>
+
+    <div class="controls" id="btn-group">
+        <button onclick="renderStage('stage1')" id="btn-stage1">1. 故事线生成</button>
+        <button onclick="renderStage('stage2')" id="btn-stage2">2. 分集大纲生成</button>
+        <button onclick="renderStage('stage3')" id="btn-stage3">3. 剧本生成</button>
+        <button onclick="renderStage('stage4')" id="btn-stage4">4. 资产设定(并行)</button>
+        <button onclick="renderStage('stage5')" id="btn-stage5">5. 分镜与生图</button>
+        <button onclick="renderStage('stage6')" id="btn-stage6">6. 视频引擎</button>
+        <button onclick="renderStage('all')" id="btn-all" class="active">完整全流程</button>
+    </div>
+
+    <div class="zoom-controls">
+        <button onclick="zoom(0.2)">🔍 放大</button>
+        <button onclick="zoom(-0.2)">🔎 缩小</button>
+        <button onclick="resetZoom()">🔄 恢复默认大小</button>
+    </div>
+
+    <div class="diagram-card">
+        <div id="mermaid-container"></div>
+    </div>
+
+    <script>
+        mermaid.initialize({ 
+            startOnLoad: false, 
+            theme: 'default',
+            sequence: {
+                showSequenceNumbers: true, 
+                actorMargin: 50, /* 增加参与者之间的间距，防止连线文字拥挤 */
+                messageMargin: 40 /* 增加消息之间的上下间距 */
+            }
+        });
+
+        const participants = `
+sequenceDiagram
+    participant U as User
+    participant O as outlineScript-main
+    participant A1 as outlineScript-a1(故事师)
+    participant A2 as outlineScript-a2(大纲师)
+    participant OD as outlineScript-director(导演)
+    participant S as script(剧本生成)
+    participant RP as role-polish
+    participant RG as role-generateImage
+    participant SP as scene-polish
+    participant SG as scene-generateImage
+    participant TP as tool-polish
+    participant TG as tool-generateImage
+    participant SB as storyboard-main
+    participant SA as storyboard-segment(片段分析师)
+    participant SW as storyboard-shot(分镜师)
+    participant SBP as storyboard-polish(分镜提示词润色)
+    participant GIP as generateImagePrompts(分镜生图润色)
+    participant SBG as storyboard-generateImage(分镜图片生成)
+    participant VM as video-main(视频总规则)
+    participant VS as video-startEnd(首尾帧)
+    participant VMU as video-multi(多图)
+    participant VSG as video-single(单图)
+    participant VT as video-text(文本)
+    participant VE as VideoEngine(视频引擎)
+`;
+
+        const stages = {
+            stage1: `
+    rect rgb(240, 248, 255)
+    note right of U: 1) 故事线阶段
+    U->>O: 开始创作(选择项目/导入小说章节)
+    O->>A1: 生成故事线(Storyline草稿)
+    A1-->>O: 故事线草稿
+    O->>OD: 导演审核故事线
+    OD-->>O: 审核意见
+    O-->>U: 展示故事线 + 询问是否修改
+    loop 用户要求修改(可多轮)
+        U->>O: 提出修改意见
+        O->>A1: 根据意见重写故事线
+        A1-->>O: 新故事线
+        O->>OD: 再次导演审核
+        OD-->>O: 审核意见
+        O-->>U: 输出并继续确认
+    end
+    end
+`,
+            stage2: `
+    rect rgb(245, 255, 250)
+    note right of U: 2) 分集大纲阶段
+    U->>O: 设定集数/每集时长
+    O->>A2: 生成分集大纲(按episode)
+    A2-->>O: 第N集大纲
+    O->>OD: 导演审核大纲
+    OD-->>O: 审核意见
+    O-->>U: 展示大纲 + 询问是否修改
+    loop 用户要求修改(可多轮)
+        U->>O: 修改某集/节奏
+        O->>A2: 重写该集大纲
+        A2-->>O: 新大纲
+        O->>OD: 审核
+        OD-->>O: 审核意见
+        O-->>U: 输出并继续确认
+    end
+    end
+`,
+            stage3: `
+    rect rgb(255, 250, 240)
+    note right of U: 3) 剧本阶段
+    U->>S: 选中第N集outline -> 生成剧本
+    S-->>U: 输出剧本(场景/对白/动作)
+    end
+`,
+            stage4: `
+    rect rgb(253, 245, 230)
+    note right of U: 4) 资产设定(角色/场景/道具)
+    par 角色资产(四视图设定)
+        U->>RP: 输入角色描述/小说信息 -> 生成标准四视图Prompt
+        RP-->>U: 角色四视图Prompt
+        U->>RG: 用Prompt直接生成角色设定图(四视图)
+        RG-->>U: 角色四视图图片
+    and 场景资产
+        U->>SP: 场景描述 -> 场景Prompt润色
+        SP-->>U: 场景标准Prompt
+        U->>SG: 场景图片生成
+        SG-->>U: 场景图
+    and 道具资产
+        U->>TP: 道具描述 -> 道具Prompt润色
+        TP-->>U: 道具标准Prompt
+        U->>TG: 道具图片生成
+        TG-->>U: 道具图
+    end
+    end
+`,
+            stage5: `
+    rect rgb(255, 240, 245)
+    note right of U: 5) 分镜处理(片段->镜头->润色->生图)
+    U->>SB: 对第N集生成分镜
+    SB->>SA: 分析剧本 -> 切分Segments(片段)
+    SA-->>SB: Segments(片段列表/索引/时长等)
+    SB->>SW: 对指定Segment生成Shots(多个镜头)
+    SW-->>SB: Shots(镜头提示词/镜头列表)
+    SB-->>U: 输出镜头草稿(可编辑)
+
+    U->>SBP: 对Shots进行“分镜提示词润色”
+    SBP-->>U: 更规范的Shots Prompt
+
+    U->>GIP: 对要生图的镜头Prompt再润色
+    GIP-->>U: 生图专用Prompt
+
+    U->>SBG: 使用生图Prompt批量生成分镜图
+    SBG-->>U: 分镜图片(每镜头一张或多张候选)
+    end
+`,
+            stage6: `
+    rect rgb(240, 255, 240)
+    note right of U: 6) 视频生成(多模式引擎)
+    U->>VM: 应用视频生成总规则(一致性/时长/镜头语言约束)
+    VM-->>U: 约束就绪
+
+    alt 首尾帧(startEnd)
+        U->>VS: 输入首帧+尾帧+镜头描述 -> 生成视频Prompt
+        VS-->>U: startEnd视频Prompt
+        U->>VE: 提交生成
+        VE-->>U: 视频候选结果
+    else 多图(multi)
+        U->>VMU: 输入多张分镜图 -> 生成视频Prompt
+        VMU-->>U: multi视频Prompt
+        U->>VE: 提交生成
+        VE-->>U: 视频候选结果
+    else 单图(single)
+        U->>VSG: 输入单张分镜图 -> 生成视频Prompt
+        VSG-->>U: single视频Prompt
+        U->>VE: 提交生成
+        VE-->>U: 视频候选结果
+    else 纯文本(text)
+        U->>VT: 仅文本镜头描述 -> 生成关键帧/节奏规划Prompt
+        VT-->>U: text视频Prompt(含关键帧规划)
+        U->>VE: 提交生成
+        VE-->>U: 视频候选结果
+    end
+    end
+`
+        };
+
+        stages.all = stages.stage1 + stages.stage2 + stages.stage3 + stages.stage4 + stages.stage5 + stages.stage6;
+
+        let currentScale = 1;
+
+        async function renderStage(stageKey) {
+            document.querySelectorAll('#btn-group button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('btn-' + stageKey).classList.add('active');
+
+            const container = document.getElementById('mermaid-container');
+            container.innerHTML = ''; 
+            
+            const graphDefinition = participants + stages[stageKey];
+            
+            try {
+                const { svg } = await mermaid.render('graph-' + stageKey, graphDefinition);
+                container.innerHTML = svg;
+                // 每次切换时重置缩放比例
+                resetZoom();
+            } catch (error) {
+                console.error("渲染失败:", error);
+                container.innerHTML = `<p style="color:red;">图表渲染出错，请检查语法。</p>`;
+            }
+        }
+
+        // 缩放功能实现
+        function zoom(step) {
+            currentScale += step;
+            if (currentScale < 0.2) currentScale = 0.2; // 最小缩放限制
+            if (currentScale > 3) currentScale = 3;   // 最大缩放限制
+            
+            const container = document.getElementById('mermaid-container');
+            container.style.transform = `scale(${currentScale})`;
+        }
+
+        function resetZoom() {
+            currentScale = 1;
+            const container = document.getElementById('mermaid-container');
+            container.style.transform = `scale(1)`;
+        }
+
+        window.onload = () => {
+            renderStage('all');
+        };
+    </script>
+</body>
+</html>
